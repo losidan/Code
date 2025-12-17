@@ -295,7 +295,7 @@ final_results <- rbind(cohen_results, cramer_results)
 csv2desktop(final_results)
 
 
-#3. Figure2--------------------------------------------------------------------------
+#3. Figure1--------------------------------------------------------------------------
 
 library(jskm)
 
