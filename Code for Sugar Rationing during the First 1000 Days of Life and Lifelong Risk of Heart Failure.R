@@ -109,7 +109,7 @@ sugar_rationing <- sugar_rationing %>%clean_names(case = "mixed")%>%
 
 #Outcome
 
-Circulatory <- readxl::read_excel("E:/Circulatory_system_disorders.xlsx")
+Circulatory <- readxl::read_excel("E:/First_occurrences.xlsx")
 
 Circulatory <- Circulatory %>%clean_names(case = "mixed") %>%
               mutate(Participant_ID=as.character(Participant_Id)
@@ -132,7 +132,7 @@ Circulatory <- Circulatory %>%clean_names(case = "mixed") %>%
               mutate(outcome_HF_date=pmin(
                       Date_lost_to_follow_up,
                       as.Date(Date_I50_first_reported_heart_failure, format = "%Y-%m-%d"),
-                      as.Date("2022-12-05"),
+                      as.Date(max(Date_I50_first_reported_heart_failure, na.rm = TRUE), format = "%Y-%m-%d"),
                       na.rm = TRUE
                     ),
                     outcome_HF_date_YM=format(  
@@ -142,20 +142,86 @@ Circulatory <- Circulatory %>%clean_names(case = "mixed") %>%
                     outcome_HF_months = as.numeric(substr(outcome_HF_date_YM, 1, 4)) * 12 + as.numeric(substr(outcome_HF_date_YM, 6, 7)),
                     outcome_HF_time = (outcome_HF_months - Birth_months)/12, 
                     
+                    Outcome_HF_day_instance0=as.numeric(difftime(outcome_HF_date,Date_of_attending_assessment_centre_Instance_0, units = "days")),
+                    
                      )%>%
 
-              dplyr::select(.,Participant_ID,outcome_HF,outcome_HF_time,HF_Age)
+              dplyr::select(.,Participant_ID,outcome_HF,outcome_HF_time,HF_Age,Outcome_HF_day_instance0)
 
 
 #Covariates
 
 Baseline_covariates_instance0 <- read_csv("E:/Baseline_covariates_instance0.csv")
+
+
+Basic_covariates <- Basic_covariates_instance0%>%
+                    mutate(
+                      Participant_ID=Participant_Id,
+                      Townsend_deprivation_index=Townsend_deprivation_index_at_recruitment,
+                      Physical_activity_MET=Summed_MET_minutes_per_week_for_all_activity,
+                      Smoking_status=if_else(Smoking_status=="Prefer not to answer",NA,Smoking_status),
+                      Drinking_status=if_else(Alcohol_drinker_status=="Prefer not to answer",NA,Alcohol_drinker_status),
+                      BMI=Body_mass_index_Bmi,
+                      
+                      DBP1=Diastolic_blood_pressure_automated_reading_Array_0,
+                      DBP2=Diastolic_blood_pressure_automated_reading_Array_1,
+                      DBP_mean = rowMeans(cbind(DBP1, DBP2), na.rm = TRUE),
+                      DBP_mean=if_else(is.nan(DBP_mean),NA,DBP_mean),
+                      
+                      SBP1=Systolic_blood_pressure_automated_reading_Array_0,
+                      SBP2=Systolic_blood_pressure_automated_reading_Array_1,
+                      SBP_mean = rowMeans(cbind(SBP1, SBP2), na.rm = TRUE),
+                      SBP_mean=if_else(is.nan(SBP_mean),NA,SBP_mean),
+                      
+                      CVD_history=case_when(
+                        is.na(Vascular_heart_problems_diagnosed_by_doctor)~NA,
+                        multi_str(Vascular_heart_problems_diagnosed_by_doctor, c("Prefer not to answer"))~NA,
+                        multi_str(Vascular_heart_problems_diagnosed_by_doctor, c("Angin","Heart attack","Stroke"))~"Yes",
+                        TRUE~"No"
+                      ),
+                      
+                      Hypertension_history=case_when(
+                        is.na(Vascular_heart_problems_diagnosed_by_doctor)~NA,
+                        multi_str(Vascular_heart_problems_diagnosed_by_doctor, c("Prefer not to answer"))~NA,
+                        multi_str(Vascular_heart_problems_diagnosed_by_doctor, c("High blood pressure"))~"Yes",
+                        TRUE~"No"
+                      ),
+                      
+                      Diabetes_history=if_else(Diabetes_diagnosed_by_doctor %in% c("Do not know","Prefer not to answer"), NA, Diabetes_diagnosed_by_doctor),
+                      
+                      Drug_Insulin=case_when(
+                        multi_str(Medication_for_cholesterol_blood_pressure_or_diabetes, c("Prefer not to answer","Do not know"))~NA,
+                        multi_str(Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones, c("Prefer not to answer","Do not know"))~NA,
+                        is.na(Medication_for_cholesterol_blood_pressure_or_diabetes)&is.na(Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones)~NA,
+                        is.null(Medication_for_cholesterol_blood_pressure_or_diabetes)&is.null(Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones)~NA,
+                        Medication_for_cholesterol_blood_pressure_or_diabetes=="" & Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones =="" ~NA,
+                        
+                        multi_str(Medication_for_cholesterol_blood_pressure_or_diabetes, c("Insulin"))~"Yes",
+                        multi_str(Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones, c("Insulin"))~"Yes",
+                        TRUE~"No"
+                      ),
+                      
+                      Drug_BP=case_when(
+                        multi_str(Medication_for_cholesterol_blood_pressure_or_diabetes, c("Prefer not to answer","Do not know"))~NA,
+                        multi_str(Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones, c("Prefer not to answer","Do not know"))~NA,
+                        is.na(Medication_for_cholesterol_blood_pressure_or_diabetes)&is.na(Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones)~NA,
+                        is.null(Medication_for_cholesterol_blood_pressure_or_diabetes)&is.null(Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones)~NA,
+                        Medication_for_cholesterol_blood_pressure_or_diabetes=="" & Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones =="" ~NA,
+                        
+                        multi_str(Medication_for_cholesterol_blood_pressure_or_diabetes, c("Blood pressure medication"))~"Yes",
+                        multi_str(Medication_for_cholesterol_blood_pressure_diabetes_or_take_exogenous_hormones, c("Blood pressure medication"))~"Yes",
+                        TRUE~"No"
+                      )
+                      
+                    )
+
+
 Blood_count_and_biochemistry_instance0 <- read_csv("E:/Blood_count_and_biochemistry_instance0.csv")
 
 HF_PRS <- read.table("E:/res.best", header=T, sep="", stringsAsFactors=FALSE)
 HF_PRS <- mutate(HF_PRS,
                  Participant_ID=as.character(IID))%>%
-          thxR::quant(.,c("PRS"),Q=3)%>%
+          quant(.,c("PRS"),Q=3)%>%
           dplyr::select(.,Participant_ID,PRS,PRS_group)
 
 
@@ -295,7 +361,7 @@ final_results <- rbind(cohen_results, cramer_results)
 csv2desktop(final_results)
 
 
-#3. Figure1--------------------------------------------------------------------------
+#3. Figure2--------------------------------------------------------------------------
 
 library(jskm)
 
@@ -739,11 +805,9 @@ csv2desktop(Gompertz_result_adjust)
 
 #8. Supplementary Table4--------------------------------------------------------------------------
 
-NCD <- read_csv("E:/NCD.csv")
 healthy_lifestyle <- read_csv("E:/healthy_lifestyle.csv")
 
-
-mydata_bl <-  multi_join(mydata1,NCD,healthy_lifestyle,by="Participant_ID",how="left_join")
+mydata_bl <-  multi_join(mydata1,healthy_lifestyle,by="Participant_ID",how="left_join")
 mydata_bl <- subset(mydata_bl,Outcome_HF_day_instance0>0) 
 mydata_bl <- subset(mydata_bl,Outcome_HF_day_instance0>365*2) 
 
